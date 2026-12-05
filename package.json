@@ -1,35 +1,70 @@
 {
   "name": "dsh-rt-translation",
   "version": "0.1.0",
-  "private": true,
   "license": "MIT",
   "description": "Realtime system-audio translation subtitles for DeepSeek Harness: on-device speech recognition, streaming LLM translation, and a draggable always-on-top subtitle window",
   "type": "module",
-  "main": "src/index.ts",
+  "main": "lib/index.js",
   "exports": {
-    ".": "./src/index.ts",
+    ".": "./lib/index.js",
     "./client": "./client.js",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
   },
-  "files": ["src", "client.js", "assets", "locale", "cordis.patch.yml", "cordis.bundle.patch.yml", "README.md"],
+  "files": [
+    "lib",
+    "client.js",
+    "assets/icon.jpeg",
+    "assets/overlay/overlay.ps1",
+    "locale",
+    "cordis.bundle.patch.yml",
+    "README.md"
+  ],
   "dsh": {
-    "bundle": { "patch": "./cordis.bundle.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.bundle.patch.yml",
+      "platforms": ["win32"]
+    },
     "client": { "platform": "web", "immediately": true }
   },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepack": "npm run build",
     "test": "node --test \"tests/**/*.test.ts\"",
     "test:overlay": "powershell -NoProfile -ExecutionPolicy Bypass -File assets/overlay/overlay.ps1 -SelfTestRows && powershell -NoProfile -ExecutionPolicy Bypass -File assets/overlay/overlay.ps1 -SelfTestPosition && powershell -NoProfile -ExecutionPolicy Bypass -File assets/overlay/overlay.ps1 -SelfTestResize && powershell -NoProfile -ExecutionPolicy Bypass -File assets/overlay/overlay.ps1 -SelfTestMenu",
     "test:icon": "powershell -NoProfile -ExecutionPolicy Bypass -File assets/overlay/overlay.ps1 -SelfTestIcon",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "loopback-capture": "^5.0.0",
+    "loopback-capture": "^5.0.0"
+  },
+  "peerDependencies": {
     "@deepseek-ai/schemastery": "^3.19.0"
   },
   "devDependencies": {
-    "typescript": "^5.6.0",
-    "@types/node": "^22.10.0"
+    "@deepseek-ai/schemastery": "^3.19.0",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.9.0"
   },
-  "engines": { "node": ">=20.19.0" }
+  "engines": {
+    "node": ">=20.19.0",
+    "dsh": ">=0.2.2-rc.5"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SmileXie/dsh-rt-translation.git"
+  },
+  "homepage": "https://github.com/SmileXie/dsh-rt-translation#readme",
+  "bugs": {
+    "url": "https://github.com/SmileXie/dsh-rt-translation/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "translation",
+    "subtitles",
+    "speech-to-text",
+    "sensevoice"
+  ]
 }

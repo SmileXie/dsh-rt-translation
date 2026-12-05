@@ -15,15 +15,17 @@
 硬约束：
 
 - 仅 Windows（`src/index.ts` 在非 Windows 直接抛错）。
-- 没有构建步骤：Host 直接跑 `src/*.ts`（Node 类型擦除，`>=20.19`），浏览器半是手写的 `client.js` 纯 JS bundle。
+- 开发/运行时不构建：Host 直接跑 `src/*.ts`（Node 类型擦除，`>=20.19`），浏览器半是手写的 `client.js` 纯 JS bundle。**发布包**由 `npm run build`（`tsconfig.build.json`，tsc）生成 `lib/`，`prepack` 自动执行；`main` / `exports['.']` 指向 `lib/index.js`。Node 拒绝执行 `node_modules` 下的 TypeScript，所以发布入口不能是 `.ts`。
 - 叠加窗是 Windows PowerShell 5.1 + WPF；`assets/overlay/overlay.ps1` **必须是 UTF-8 BOM + CRLF**（见第 7 节）。
-- 不修改 DSH monorepo；插件以独立 bundle 安装（本机 desktop profile 里是 `link:D:/my_code/dsh-rt-translation`）。
+- 不修改 DSH monorepo；插件以独立 bundle 安装：发布走 npm（`dsh plugin --profile web add dsh-rt-translation`），本机开发用 `link:D:/my_code/dsh-rt-translation`。
 
 ## 2. 常用命令
 
 | 命令 | 作用 | 备注 |
 | --- | --- | --- |
 | `npm install` | 安装插件自身依赖 | 链接安装不会自动装，缺了插件加载失败 |
+| `npm run build` | 生成发布用的 `lib/*.js` | `prepack` 会在 `npm publish` / `npm pack` 前自动跑；`lib/` 已 gitignore，不提交 |
+| `npm pack --dry-run` | 检查 npm 发布文件清单 | 应只含 `lib`、`client.js`、`assets/overlay/overlay.ps1`、`assets/icon.jpeg`、`locale`、`cordis.bundle.patch.yml`、README、LICENSE |
 | `dsh web --patch .\cordis.patch.yml` | 开发模式从本仓库加载 | 在 DSH 仓库用 `pnpm dsh ...`；必须用 `cordis.patch.yml`，不能传 bundle patch |
 | `npm test` | 单元/集成测试（`node --test`，132 个） | 提交前必须通过 |
 | `npm run test:overlay` | 行窗口 + 多屏位置 + 缩放数学 + 右键菜单自检（11 + 5 + 12 + 1 个断言，不弹窗） | 改 `overlay.ps1` 行选择/窗口定位/缩放/菜单后必跑 |
@@ -78,7 +80,8 @@ client.js（侧边栏入口 sidebar.panellist + 主区页面 main[key]，同一�
 | `assets/overlay/overlay.ps1` | WPF 叠加窗、托盘、热键、协议处理、行窗口、多屏定位、右键菜单与自检 |
 | `client.js` | DSH 浏览器半：侧边栏入口、「实时翻译」页、fetch 轮询 |
 | `locale/en.json`、`locale/zh.json` | 插件页的标题与说明文字（`meta.title` / `meta.description`）；改文案只改这里 |
-| `package.json` | 包清单；`exports` 必须导出 `./package.json` 与 `./locale/*.json`，否则插件页读不到元数据 |
+| `package.json` | 包清单；`main` / `exports['.']` 指向 `lib/index.js`，**发布入口不能是 `src/*.ts`**；`exports` 必须导出 `./package.json` 与 `./locale/*.json`，否则插件页读不到元数据；`dsh.bundle.platforms: ['win32']` 与 `engines.dsh` 决定安装/激活准入 |
+| `tsconfig.build.json` | 发布构建：tsc emit 到 `lib/`，`rewriteRelativeImportExtensions` + `verbatimModuleSyntax` + `noCheck`（`tsconfig.json` 的 paths 仍失效） |
 | `assets/icon.jpeg` | 托盘图标源图（缩放到 32×32） |
 | `cordis.bundle.patch.yml` | 安装进 profile 后由 `dsh plugin add` / Desktop 插件页读取的 bundle patch；**不要**传给 `--patch` |
 | `cordis.patch.yml` | 开发模式 `dsh web --patch` 用；入口 `./src/index.ts` 按此文件所在目录锚定 |
@@ -174,6 +177,14 @@ client.js（侧边栏入口 sidebar.panellist + 主区页面 main[key]，同一�
 - `tsconfig.json` 的 `paths` 指向不存在的源码 checkout，`npm run typecheck` 目前失败；不要为此改业务逻辑。
 - 与 DSH 服务交互处使用**本地结构化接口**（如 `panel.ts` 的 `PanelWebServer`）或 `as never`，不要直接 import 未声明依赖的运行时包。
 
+### 发布构建（lib/）
+
+- 开发模式（`dsh web --patch`、`link:` 安装）仍直接加载 `src/*.ts`；不要加 dev 构建、watch，也不要把 `client.js` 改成 TS。
+- `npm run build`（`tsc -p tsconfig.build.json`）只用于发布：`noCheck` 跳过类型检查（`tsconfig.json` 的 `paths` 仍指向不存在的 checkout），`rewriteRelativeImportExtensions` 把相对导入的 `.ts` 改成 `.js`，`verbatimModuleSyntax` 擦除 `import type`、保留运行时 import。
+- `files` 只发布 `lib/`、`client.js`、`assets/icon.jpeg`、`assets/overlay/overlay.ps1`、`locale/`、`cordis.bundle.patch.yml`、README；**不要**把整个 `assets` 打进去（仓库里还有演示 mp4），也不要发布 `src/` 当入口。
+- 发布前跑 `npm pack --dry-run` 看清单；`prepack` 会自动重新构建。`lib/` 在 `.gitignore` 里，不提交。
+- 兼容性：`engines.dsh` 写 `>=0.2.2-rc.5`（存在时 DSH 只按它校验，不再看 `@deepseek-ai/dsh-*` peer）；`@deepseek-ai/schemastery` 是 peerDependency（profile 的 `autoInstallPeers: false`，运行时用 DSH 安装自带的实例），同时放 devDependencies 供 `dsh web --patch` 开发模式解析。`dsh.bundle.platforms: ['win32']` 让非 Windows 主机在激活前被拒绝。
+
 ### 浏览器半（client.js）
 
 - 必须是普通 bundle：`window.__ModuleLoader__.load({ id: 'dsh-rt-translation', factory(require) { ... } })`。
@@ -253,7 +264,7 @@ npm run test:icon
 
 ## 10. 不要做
 
-- 不要引入构建步骤或把 `client.js` 改成 TS/JSX 源码（DSH 直接加载它）。
+- 不要引入**开发期**构建步骤或把 `client.js` 改成 TS/JSX 源码（DSH 直接加载它）；唯一的构建是发布用的 `npm run build` → `lib/`（见第 7 节）。
 - 不要重新加回会议/影视模式、片名术语表、独立悬浮控制条、`Ctrl+Alt+H` 等已删除功能，除非用户明确要求。
 - 不要在 `overlay.ps1` 里拼接字符串执行命令或新增网络/文件写入。
 - 不要用未重启的 DSH 结果宣称 Host/overlay 改动已验证；不要用 `npm run typecheck` 的失败否决业务改动。
