@@ -255,21 +255,6 @@ loopback-capture (PCM 48k stereo)
 
 `src/index.ts` 在非 Windows 平台会明确报错，避免半可用状态。
 
-## 发布（维护者）
-
-发布包由 `tsc` 生成 `lib/`，`prepack` 会在 `npm publish` / `npm pack` 前自动执行 `npm run build`。开发模式（`dsh web --patch`、`link:` 安装）仍然直接运行 `src/*.ts`，不需要构建。
-
-```powershell
-npm install
-npm test
-npm pack --dry-run   # 检查发布清单：lib/、client.js、assets/overlay、locale、cordis.bundle.patch.yml
-npm publish          # 需要先 npm login；包名 dsh-rt-translation
-```
-
-发布后用户即可执行 `dsh plugin --profile web add dsh-rt-translation`。注意：入口必须是编译后的 `lib/index.js`，不要把 `src/index.ts` 作为发布入口——Node 拒绝执行 `node_modules` 下的 TypeScript（[Type stripping in dependencies](https://nodejs.org/api/typescript.html#type-stripping-in-dependencies)）。
-
-`assets/icon.jpeg` 是托盘源图（约 1.5 MB），npm 包体积主要来自它；托盘只缩放到 32×32，想减小包体积可以压到 256×256 以下，不影响功能。
-
 ## 许可证
 
 本项目以 [MIT 许可证](LICENSE) 发布，版权所有 © 2026 SmileXie。可自由使用、修改与分发，保留版权声明与许可声明即可。
