@@ -23,7 +23,7 @@ https://github.com/user-attachments/assets/96d12668-1e1d-4a42-9b76-5ee46a7c85a3
 | --- | --- | --- |
 | 操作系统 | Windows 11，或 Windows 10 build 20348+ | 指定应用 / 排除自身采集依赖 Windows 进程回环；v1 只支持 Windows |
 | DSH | 可正常启动的 DeepSeek Harness | 用 DSH 自带的 Node 24 CLI 即可，不需要单独安装 Node |
-| 插件依赖 | 从仓库 `link:` 安装时在根目录执行一次 `npm install` | 提供 `@deepseek-ai/schemastery` 与 `loopback-capture`；缺了插件会加载失败、`/rt` 不出现 |
+| 插件依赖 | 获取仓库后在根目录执行一次 `npm install`（两种安装方式都需要） | 提供 `@deepseek-ai/schemastery` 与 `loopback-capture`；插件按本地目录加载，不会自动安装依赖。缺了插件会加载失败、`/rt` 不出现 |
 | LLM 路由 | 任一可用 provider + model | 默认跟随 DSH 当前默认模型；也可 `/rt model <provider> <model>` 覆盖 |
 | 语音识别 | 无需单独安装 | bundle 已挂载 `speech-to-text` 与 SenseVoice provider；可在「实时翻译」页点「准备模型」提前下载约 240 MB 模型 |
 | PowerShell | Windows 自带的 Windows PowerShell 5.1 | 字幕窗是 WPF overlay；脚本必须以 UTF-8 BOM 保存 |
@@ -37,17 +37,18 @@ https://github.com/user-attachments/assets/96d12668-1e1d-4a42-9b76-5ee46a7c85a3
 - Windows 11，或 Windows 10 build 20348 以上。
 - 已安装 DeepSeek Harness Desktop（推荐）；开发模式从源码加载时，还需要带 `dsh` 命令的 DSH CLI（没有全局 `dsh` 时可以在 DSH 仓库里使用 `pnpm dsh`）。
 - DSH 中有可用的 LLM provider 与 model，供翻译调用。
-- 第一次使用前需要约 240 MB 的 SenseVoice 模型，安装后可在左侧「实时翻译」页点「准备模型」提前下载。
 
-### 方式一：在 DeepSeek Harness Desktop 中安装（推荐桌面用户）
-
-1. 获取项目，并记下仓库根目录的绝对路径，安装插件自身的依赖。
+获取项目并安装插件自身依赖（下面两种安装方式都需要；插件按本地目录加载，不会自动安装依赖）：
 
 ```powershell
 git clone https://github.com/SmileXie/dsh-rt-translation.git
 cd dsh-rt-translation
 npm install
 ```
+
+### 方式一：在 DeepSeek Harness Desktop 中安装（推荐桌面用户）
+
+1. 记下准备工作中 clone 下来的仓库根目录绝对路径。
 
 2. 打开 DeepSeek Harness Desktop 并进入工作区，在左侧边栏选择「插件」。
 
@@ -61,7 +62,7 @@ npm install
 
 ### 方式二：开发模式（从源码加载）
 
-修改插件代码时可以直接加载本仓库，不必安装到 profile。同样需要先在仓库根目录执行一次 `npm install`，否则入口加载时会因为找不到 `@deepseek-ai/schemastery` 而失败，`/rt` 也不会出现。然后在项目根目录执行以下命令。
+修改插件代码时可以直接加载本仓库，不必安装到 profile。依赖已在准备工作中装好；然后在项目根目录执行以下命令。
 
 ```powershell
 dsh web --patch .\cordis.patch.yml
