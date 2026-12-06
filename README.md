@@ -12,7 +12,7 @@ https://github.com/user-attachments/assets/96d12668-1e1d-4a42-9b76-5ee46a7c85a3
 ## 能做什么
 
 - 源语言：自动、中文、English、日本語、한국어、粤语；目的语言：中/英/日/韩/粤。
-- 翻译背景：填一段作品/话题背景，一次提炼出「背景摘要」和「术语表」；摘要每句注入，术语只注入本句命中的条目（≤12 条）。
+- 翻译背景：填一段作品/话题背景，一次提炼出「背景摘要」和「术语表」；摘要每句注入，术语只注入本句命中的条目。
 - 字幕支持 2–5 行滚动历史：最后一行为当前正在说的话，上方几行为最近几句话，每行都带原文与译文。说话过程中最后一行的原文和译文都会随部分识别结果增量刷新：不必等整句说完就开始翻译，新的识别结果会重新翻译并覆盖上一版译文，整句识别结束时再用定稿译文覆盖一次。
 - 字幕窗在收听时持续显示：静音时保留最近几行历史，不会自动消失；停止翻译后关闭。
 - 配置：静音切分、单句最长、自动暂停，以及行数、双语、阅读时间都可在左侧「实时翻译」页调整；所有设置自动保存。
@@ -23,8 +23,7 @@ https://github.com/user-attachments/assets/96d12668-1e1d-4a42-9b76-5ee46a7c85a3
 | --- | --- | --- |
 | 操作系统 | Windows 11，或 Windows 10 build 20348+ | 指定应用 / 排除自身采集依赖 Windows 进程回环；v1 只支持 Windows |
 | DSH | 可正常启动的 DeepSeek Harness | 用 DSH 自带的 Node 24 CLI 即可，不需要单独安装 Node |
-| 命令行安装 | `dsh` 与 `pnpm` 在 PATH 中 | 只有用 `dsh plugin --profile web add ...` 安装时需要；Desktop 插件页安装不需要 |
-| 插件依赖 | 从仓库 `link:` 安装时在根目录执行一次 `npm install` | 提供 `@deepseek-ai/schemastery` 与 `loopback-capture`；从 npm 安装时 `loopback-capture` 自动装好。缺了插件会加载失败、`/rt` 不出现 |
+| 插件依赖 | 从仓库 `link:` 安装时在根目录执行一次 `npm install` | 提供 `@deepseek-ai/schemastery` 与 `loopback-capture`；缺了插件会加载失败、`/rt` 不出现 |
 | LLM 路由 | 任一可用 provider + model | 默认跟随 DSH 当前默认模型；也可 `/rt model <provider> <model>` 覆盖 |
 | 语音识别 | 无需单独安装 | bundle 已挂载 `speech-to-text` 与 SenseVoice provider；可在「实时翻译」页点「准备模型」提前下载约 240 MB 模型 |
 | PowerShell | Windows 自带的 Windows PowerShell 5.1 | 字幕窗是 WPF overlay；脚本必须以 UTF-8 BOM 保存 |
@@ -36,27 +35,11 @@ https://github.com/user-attachments/assets/96d12668-1e1d-4a42-9b76-5ee46a7c85a3
 ### 准备工作
 
 - Windows 11，或 Windows 10 build 20348 以上。
-- 已安装 DeepSeek Harness Desktop（推荐）；命令行安装或开发模式从源码加载时，还需要带 `dsh` 命令的 DSH CLI（没有全局 `dsh` 时可以在 DSH 仓库里使用 `pnpm dsh`）。
+- 已安装 DeepSeek Harness Desktop（推荐）；开发模式从源码加载时，还需要带 `dsh` 命令的 DSH CLI（没有全局 `dsh` 时可以在 DSH 仓库里使用 `pnpm dsh`）。
 - DSH 中有可用的 LLM provider 与 model，供翻译调用。
 - 第一次使用前需要约 240 MB 的 SenseVoice 模型，安装后可在左侧「实时翻译」页点「准备模型」提前下载。
 
-### 方式一：命令行安装（npm）
-
-只要机器上有 `dsh` 和 `pnpm`，一条命令即可安装：
-
-```powershell
-dsh plugin --profile web add dsh-rt-translation
-```
-
-这条命令会把包装进 `$env:USERPROFILE\.dsh\profiles\web`，并把 bundle 追加到该 profile 的 `dsh.profile.bundles`；下次启动 `dsh web` 时加载（首次使用会自动初始化 web profile）。安装时 DSH 会校验 `engines.dsh`、`dsh.bundle.platforms`（本插件只支持 Windows）与 bundle patch。
-
-- 安装指定版本：`dsh plugin --profile web add dsh-rt-translation@0.1.0`
-- 升级：`dsh plugin --profile web add dsh-rt-translation@latest`
-- 卸载：`dsh plugin --profile web remove dsh-rt-translation`
-
-npm 安装的 `dsh` 不允许管理 `desktop` profile（Electron 保留），Desktop 用户请用下面的插件页方式，或使用 Desktop 自带的命令运行时。
-
-### 方式二：在 DeepSeek Harness Desktop 中安装（推荐桌面用户）
+### 方式一：在 DeepSeek Harness Desktop 中安装（推荐桌面用户）
 
 1. 获取项目，并记下仓库根目录的绝对路径，安装插件自身的依赖。
 
@@ -76,7 +59,7 @@ npm install
 
 插件安装会沿用当前 DSH Desktop profile 已配置的 LLM。若翻译路由仍未准备好，请先在 DSH Desktop 的模型设置中配置一个可用模型。
 
-### 方式三：开发模式（从源码加载）
+### 方式二：开发模式（从源码加载）
 
 修改插件代码时可以直接加载本仓库，不必安装到 profile。同样需要先在仓库根目录执行一次 `npm install`，否则入口加载时会因为找不到 `@deepseek-ai/schemastery` 而失败，`/rt` 也不会出现。然后在项目根目录执行以下命令。
 
@@ -95,7 +78,6 @@ pnpm dsh web --patch <插件目录的绝对路径>\cordis.patch.yml
 安装完成后先启动一次 DSH：
 
 - Desktop 安装：从托盘完全退出后重新打开 DeepSeek Harness Desktop。
-- 命令行安装：运行 `dsh web`，再打开它打印的地址。
 - 开发模式：在仓库根目录运行 `dsh web --patch .\cordis.patch.yml`，再打开页面。
 
 打开左侧导航「实时翻译」，在「操作」卡片点「准备模型」：
@@ -171,9 +153,7 @@ pnpm dsh web --patch <插件目录的绝对路径>\cordis.patch.yml
 
 ## 卸载
 
-命令行安装：`dsh plugin --profile web remove dsh-rt-translation`，然后重启 DSH。
-
-Desktop 插件页安装：在「插件」页找到「实时翻译」，先停用再移除，然后完全退出 DSH（含托盘）并重新打开，让移除生效。
+在 DeepSeek Harness Desktop 的「插件」页找到「实时翻译」，先停用再移除，然后完全退出 DSH（含托盘）并重新打开，让移除生效。
 
 如需同时删除模型缓存，删除 `$env:USERPROFILE\.dsh\speech-to-text\sensevoice`。运行期设置（切分、字幕、翻译背景等）保存在 DSH profile 的 `cordis.patch.yml`，默认是 `$env:USERPROFILE\.dsh\profiles\desktop\cordis.patch.yml`；删掉其中的 `rt-translation` 条目即可。
 
