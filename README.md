@@ -29,7 +29,7 @@ https://github.com/user-attachments/assets/96d12668-1e1d-4a42-9b76-5ee46a7c85a3
 
 ### 准备工作
 
-### 方式一：命令行安装（npm）
+### 方式一：命令行安装（dsh web）
 
 需要 `dsh` 与 `pnpm` 在 PATH 中。包已发布到 npm，一条命令即可安装：
 
@@ -37,31 +37,15 @@ https://github.com/user-attachments/assets/96d12668-1e1d-4a42-9b76-5ee46a7c85a3
 dsh plugin --profile web add dsh-rt-translation
 ```
 
-这条命令会把包装进 `$env:USERPROFILE\.dsh\profiles\web`，并把 bundle 追加到该 profile 的 `dsh.profile.bundles`；下次启动 `dsh web` 时加载（首次使用会自动初始化 web profile）。安装时 DSH 会校验 `engines.dsh`、`dsh.bundle.platforms`（本插件只支持 Windows）与 bundle patch。
-
-- 安装指定版本：`dsh plugin --profile web add dsh-rt-translation@0.1.0`
-- 升级：`dsh plugin --profile web add dsh-rt-translation@latest`
-- 卸载：`dsh plugin --profile web remove dsh-rt-translation`
-
-npm 安装的 `dsh` 不允许管理 `desktop` profile（Electron 保留）。Desktop 用户请用下面的插件页方式，或使用 Desktop 自带的命令运行时。
+下次启动 `dsh web` 时加载。
 
 ### 方式二：在 DeepSeek Harness Desktop 中安装（推荐桌面用户）
 
-0. 准备代码，并安装依赖包
-
-```powershell
-git clone https://github.com/SmileXie/dsh-rt-translation.git
-cd dsh-rt-translation
-npm install
-```
-
-1. 记下准备工作中 clone 下来的仓库根目录绝对路径。
-
 3. 打开 DeepSeek Harness Desktop 并进入工作区，在左侧边栏选择「插件」。
 
-4. 点击「添加插件」。在「包名或地址」中选择仓库根目录的绝对路径，然后点击「安装」。
+4. 点击「添加插件」。在「包名或地址」中输入`dsh-rt-translation`，然后点击「安装」。
 
-安装完成后点击「立即启用」。如果页面提示需要重启，请完全退出 DeepSeek Harness（不只是关闭窗口）后再重新打开，让插件由 Desktop profile 重新加载。
+安装完成后点击「立即启用」。如果页面提示需要重启，请完全退出 DeepSeek Harness后再重新打开。
 
 4. 回到「插件」页确认已出现「实时翻译 (dsh-rt-translation)」。
 
