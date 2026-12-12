@@ -25,7 +25,7 @@ import { Pipeline } from './pipeline.ts'
 import { registerCommands } from './commands.ts'
 import { registerTool } from './tool.ts'
 import { dispatchAction } from './ui.ts'
-import { registerPanelRoutes, type PanelWebServer } from './panel.ts'
+import { registerPanelRoutes, type PanelConnection, type PanelWebServer } from './panel.ts'
 export { Config } from './config.ts'
 export const name = 'rt-translation'
 export const inject = ['speechToText', 'llm', 'commands', 'tools', 'subprocess']
@@ -172,16 +172,19 @@ export function apply(ctx: Context, config: Volatile<RtConfig>): void {
   // The control bar lives in the DSH window. Register its two authenticated
   // routes on the Web server exactly as other installed plugins do; the
   // service may bind after this plugin, so retry on each service binding.
-  const panelDeps = {
-    controller,
-    settings: () => settings,
-    sttStatus: () => stt.status(),
-    log,
-  }
   const services = ctx as unknown as {
     get(name: string): unknown
     effect(callback: () => () => void, label?: string): unknown
     on(event: string, listener: (name: string) => void): unknown
+  }
+  const panelDeps = {
+    controller,
+    settings: () => settings,
+    sttStatus: () => stt.status(),
+    // Resolve per request: Connection may bind after this plugin, and route
+    // admission on DSH 0.2.2-rc.5 depends on this explicit check.
+    connection: () => services.get('connection') as PanelConnection | undefined,
+    log,
   }
   debugBridge(`apply pid=${process.pid}`)
   let panelRegistered = false

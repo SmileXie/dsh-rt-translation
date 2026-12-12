@@ -20,7 +20,7 @@ https://github.com/user-attachments/assets/96d12668-1e1d-4a42-9b76-5ee46a7c85a3
 | 依赖 | 要求 | 说明 |
 | --- | --- | --- |
 | 操作系统 | Windows 11，或 Windows 10 build 20348+ | 指定应用 / 排除自身采集依赖 Windows 进程回环；v1 只支持 Windows |
-| DSH | 可正常启动的 DeepSeek Harness | 用 DSH 自带的 Node 24 CLI 即可，不需要单独安装 Node |
+| DSH | DeepSeek Harness `>= 0.2.2-rc.5` | 用 DSH 自带的 Node 24 CLI 即可，不需要单独安装 Node |
 | LLM 路由 | 任一可用 provider + model | 默认跟随 DSH 当前默认模型；也可 `/rt model <provider> <model>` 覆盖 |
 | PowerShell | Windows 自带的 Windows PowerShell 5.1 | 字幕窗是 WPF overlay；脚本必须以 UTF-8 BOM 保存 |
 

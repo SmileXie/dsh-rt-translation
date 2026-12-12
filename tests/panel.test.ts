@@ -40,11 +40,24 @@ function fakeController() {
   }
 }
 
-function deps(controller: ReturnType<typeof fakeController>) {
+type Admission = { peer: unknown } | { rejection: number }
+
+function deps(
+  controller: ReturnType<typeof fakeController>,
+  options: { admission?: Admission; withConnection?: boolean } = {},
+) {
+  const seen: unknown[] = []
   return {
     controller: controller as never,
     settings: () => resolveConfig({}),
     sttStatus: () => '待机',
+    connection: () => options.withConnection === false ? undefined : {
+      admit(req: unknown) {
+        seen.push(req)
+        return options.admission ?? { peer: {} }
+      },
+    },
+    seen,
     log: () => {},
   }
 }
@@ -140,14 +153,50 @@ test('方法不对返回 405，非法动作返回 400', async () => {
   assert.equal(badRes.state.status, 400)
 })
 
-test('鉴权交给 webServer 的 required 准入，不再调用 connection.requestRejection', async () => {
+test('两个路由声明 required 准入，并在 handler 内显式调用 connection.admit', async () => {
   const webServer = fakeWebServer()
-  registerPanelRoutes(webServer as never, deps(fakeController()))
+  const panelDeps = deps(fakeController())
+  registerPanelRoutes(webServer as never, panelDeps)
   const state = webServer.routes.get(PANEL_STATE_PATH)!
   assert.equal(state.auth, 'required')
-  // Regression: current DSH has no requestRejection on Connection. The handler
-  // must answer on its own once the Web server admitted the request.
+  // DSH 0.2.2-rc.5 ignores route.auth, so the handler must ask Connection.
+  const req = { method: 'GET', headers: {} } as never
   const res = fakeRes()
-  await state.handler({ method: 'GET', headers: {} } as never, res as never)
+  await state.handler(req, res as never)
   assert.equal(res.state.status, 200)
+  assert.deepEqual(panelDeps.seen, [req])
+})
+
+test('Connection 拒绝时路由返回 401/403，且不执行动作', async () => {
+  const controller = fakeController()
+  const webServer = fakeWebServer()
+  registerPanelRoutes(webServer as never, deps(controller, { admission: { rejection: 401 } }))
+
+  const stateRes = fakeRes()
+  await webServer.routes.get(PANEL_STATE_PATH)!.handler({ method: 'GET', headers: {} } as never, stateRes as never)
+  assert.equal(stateRes.state.status, 401)
+
+  const actionRes = fakeRes()
+  const actionReq = {
+    method: 'POST',
+    headers: {},
+    async *[Symbol.asyncIterator]() { yield Buffer.from('{"action":"resetDefaults"}', 'utf8') },
+  }
+  await webServer.routes.get(PANEL_ACTION_PATH)!.handler(actionReq as never, actionRes as never)
+  assert.equal(actionRes.state.status, 401)
+  assert.deepEqual(controller.calls, [])
+
+  const forbiddenServer = fakeWebServer()
+  registerPanelRoutes(forbiddenServer as never, deps(fakeController(), { admission: { rejection: 403 } }))
+  const forbiddenRes = fakeRes()
+  await forbiddenServer.routes.get(PANEL_STATE_PATH)!.handler({ method: 'GET', headers: {} } as never, forbiddenRes as never)
+  assert.equal(forbiddenRes.state.status, 403)
+})
+
+test('Connection 未就绪时 fail closed 返回 503', async () => {
+  const webServer = fakeWebServer()
+  registerPanelRoutes(webServer as never, deps(fakeController(), { withConnection: false }))
+  const res = fakeRes()
+  await webServer.routes.get(PANEL_STATE_PATH)!.handler({ method: 'GET', headers: {} } as never, res as never)
+  assert.equal(res.state.status, 503)
 })

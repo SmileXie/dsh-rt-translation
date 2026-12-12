@@ -13,10 +13,24 @@ export const PANEL_ACTION_PATH = '/plugins/dsh-rt-translation/action'
 const MAX_BODY_BYTES = 64 * 1024
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }
 
+/** Admission verdict from the Host Connection service for one HTTP request. */
+export type PanelAdmission = { peer: unknown } | { rejection: number }
+
+/**
+ * Minimal Connection face. `admit` applies the Host/Origin fence and the DSH
+ * browser-session check; it exists in DSH 0.2.2-rc.5 and 0.3.x, while
+ * `requestRejection` was removed in 0.3.0-rc.1.
+ */
+export interface PanelConnection {
+  admit(req: IncomingMessage): PanelAdmission
+}
+
 export interface PanelDeps {
   controller: Controller
   settings: () => ResolvedSettings
   sttStatus: () => string
+  /** Resolve the Host Connection service per request; it may bind after this plugin. */
+  connection: () => PanelConnection | undefined
   log: (message: string, error?: unknown) => void
 }
 
@@ -105,14 +119,43 @@ function writeJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body))
 }
 
+const TEXT_HEADERS = { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
+
+/**
+ * Fail closed unless Connection admits the request. Route-level `auth` is only
+ * enforced by DSH 0.2.3+; on 0.2.2-rc.5 `webServer.register` stores but ignores
+ * it, so every handler must run this check itself.
+ */
+function admit(deps: PanelDeps, req: IncomingMessage, res: ServerResponse): boolean {
+  let admission: PanelAdmission | undefined
+  try {
+    admission = deps.connection()?.admit(req)
+  } catch {
+    admission = undefined
+  }
+  if (admission === undefined) {
+    res.writeHead(503, TEXT_HEADERS)
+    res.end('authentication unavailable')
+    return false
+  }
+  if ('rejection' in admission) {
+    res.writeHead(admission.rejection, TEXT_HEADERS)
+    res.end(admission.rejection === 401 ? 'unauthorized' : 'forbidden')
+    return false
+  }
+  return true
+}
+
 /**
  * Register the two exact routes the control panel uses. `webServer.register`
  * returns the disposer; call this inside `ctx.effect` so the routes vanish
- * with the plugin. Admission (Host/Origin fence + DSH session) is enforced by
- * the Web server's `webserver/authorize` waterfall before either handler runs;
- * do not add a second Connection check here (current DSH removed
- * `connection.requestRejection`, and calling it made every authenticated
- * request fail with 400).
+ * with the plugin.
+ *
+ * Admission is two-layered so the routes stay closed on every DSH version:
+ * DSH 0.2.3+ enforces the declared `auth: 'required'` through the
+ * `webserver/authorize` waterfall, while 0.2.2-rc.5 stores but ignores that
+ * field, so each handler also calls `connection.admit(req)` before reading any
+ * input. Use `admit`, not `requestRejection` (removed in 0.3.0-rc.1).
  */
 export function registerPanelRoutes(
   webServer: PanelWebServer,
@@ -123,6 +166,7 @@ export function registerPanelRoutes(
     path: PANEL_STATE_PATH,
     auth: 'required',
     handler: (req, res) => {
+      if (!admit(deps, req, res)) return
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         res.writeHead(405, { allow: 'GET, HEAD', 'cache-control': 'no-store' })
         res.end()
@@ -139,6 +183,7 @@ export function registerPanelRoutes(
     path: PANEL_ACTION_PATH,
     auth: 'required',
     handler: async (req, res) => {
+      if (!admit(deps, req, res)) return
       if (req.method !== 'POST') {
         res.writeHead(405, { allow: 'POST', 'cache-control': 'no-store' })
         res.end()

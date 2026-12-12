@@ -132,7 +132,10 @@ client.js（侧边栏入口 sidebar.panellist + 主区页面 main[key]，同一�
 
 - `GET /plugins/dsh-rt-translation/state`：返回 `{ ok, value: { state, subtitle, segment, autoPauseAfterMs, capture, translate, stt } }`。
 - `POST /plugins/dsh-rt-translation/action`：body `{ action, value? }`，动作白名单见 `src/subtitle/protocol.ts` 的 `PANEL_ACTIONS`；背景相关动作是 `setBackground`、`setBrief`、`setGlossary`、`prepareGlossary`。
-- 鉴权：`webServer.register({ kind: 'exact', path, auth: 'required', handler })`；`webserver/authorize` 瀑布由 Connection 统一做 Host/Origin 栅栏 + DSH 会话校验，handler 只在准入后运行。**不要在 handler 里调用 `connection.requestRejection`**：当前 DSH 已移除该 API（v0.2.2-rc.2 起改用 `admit` / `connection.authentication`），调用会让已登录请求也返回 400。Connection 未就绪时 webServer 返回 503。
+- 鉴权必须**两层都保留**：
+  - 路由声明 `auth: 'required'`：DSH 0.2.3+ 的 `webserver/authorize` 瀑布（Connection 监听）会在进入 handler 前做 Host/Origin 栅栏 + 会话校验。
+  - handler 内再调用 `ctx.get('connection').admit(req)`：DSH 0.2.2-rc.5（当前稳定版）的 `webServer.register` 只保存路由、**不读取 `auth`**，缺这一层时 `/plugins/...` 路由对任意本机请求开放。`admit` 返回 `{ peer }` 放行、`{ rejection: 401 | 403 }` 拒绝；Connection 未就绪时 handler 返回 503（fail closed）。
+  - **不要用 `connection.requestRejection`**：0.3.0-rc.1 已删除；`admit` 是同时兼容 0.2.2-rc.5 与 0.3.x 的入口。
 - 路由用 `webServer.register` 注册，并监听 `internal/service` 事件在 `webServer` 晚绑定时重试（只等 `webServer`，不必等 `connection`）。**不要改用 `ctx.connection.rpc.handle` 自定义通道**：在本机 Desktop 组合里该通道不会落到 HTTP 路由（曾导致 405）。
 
 新增一个面板动作的完整路径：
@@ -183,7 +186,7 @@ client.js（侧边栏入口 sidebar.panellist + 主区页面 main[key]，同一�
 - `npm run build`（`tsc -p tsconfig.build.json`）只用于发布：`noCheck` 跳过类型检查（`tsconfig.json` 的 `paths` 仍指向不存在的 checkout），`rewriteRelativeImportExtensions` 把相对导入的 `.ts` 改成 `.js`，`verbatimModuleSyntax` 擦除 `import type`、保留运行时 import。
 - `files` 只发布 `lib/`、`client.js`、`assets/icon.jpeg`、`assets/overlay/overlay.ps1`、`locale/`、`cordis.bundle.patch.yml`、README；**不要**把整个 `assets` 打进去（仓库里还有演示 mp4），也不要发布 `src/` 当入口。
 - 发布前跑 `npm pack --dry-run` 看清单；`prepack` 会自动重新构建。`lib/` 在 `.gitignore` 里，不提交。
-- 兼容性：`engines.dsh` 写 `>=0.2.2-rc.5`（存在时 DSH 只按它校验，不再看 `@deepseek-ai/dsh-*` peer）；`@deepseek-ai/schemastery` 是 peerDependency（profile 的 `autoInstallPeers: false`，运行时用 DSH 安装自带的实例），同时放 devDependencies 供 `dsh web --patch` 开发模式解析。`dsh.bundle.platforms: ['win32']` 让非 Windows 主机在激活前被拒绝。
+- 兼容性：`engines.dsh` 写 `>=0.2.2-rc.5`（存在时 DSH 只按它校验，不再看 `@deepseek-ai/dsh-*` peer）。**不要提高到 `>=0.2.3`**：0.2.3 目前只有 alpha，提高会让当前稳定版用户无法安装；路由准入已用 `connection.admit` 显式兼容 0.2.2-rc.5，不依赖 0.2.3 的 `auth` 能力；`@deepseek-ai/schemastery` 是 peerDependency（profile 的 `autoInstallPeers: false`，运行时用 DSH 安装自带的实例），同时放 devDependencies 供 `dsh web --patch` 开发模式解析。`dsh.bundle.platforms: ['win32']` 让非 Windows 主机在激活前被拒绝。
 
 ### 浏览器半（client.js）
 
@@ -259,7 +262,7 @@ npm run test:icon
 
 - 音频只在内存中流动，不落盘；不新增云端 ASR。
 - 只有识别文本（及最近两轮上下文）进入用户自己的 LLM。
-- 面板路由必须走 Connection 鉴权，不要注册无鉴权的裸 webServer 路由。
+- 面板路由必须双层鉴权（`auth: 'required'` + handler 内 `connection.admit`），不要注册无鉴权的裸 webServer 路由。
 - 不要提交 `.credentials.yaml`、模型缓存、profile 目录、`node_modules`、临时日志。
 
 ## 10. 不要做
