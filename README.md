@@ -17,12 +17,12 @@ https://github.com/user-attachments/assets/96d12668-1e1d-4a42-9b76-5ee46a7c85a3
 
 ## 依赖
 
-| 依赖 | 要求 | 说明 |
-| --- | --- | --- |
-| 操作系统 | Windows 11，或 Windows 10 build 20348+ | 指定应用 / 排除自身采集依赖 Windows 进程回环；v1 只支持 Windows |
-| DSH | DeepSeek Harness `>= 0.2.2-rc.5` | 用 DSH 自带的 Node 24 CLI 即可，不需要单独安装 Node |
-| LLM 路由 | 任一可用 provider + model | 默认跟随 DSH 当前默认模型；也可 `/rt model <provider> <model>` 覆盖 |
-| PowerShell | Windows 自带的 Windows PowerShell 5.1 | 字幕窗是 WPF overlay；脚本必须以 UTF-8 BOM 保存 |
+| 依赖 | 要求 |
+| --- | --- |
+| 操作系统 | Windows 11，或 Windows 10 build 20348+ | 
+| DSH | DeepSeek Harness `>= 0.2.2-rc.5` | 
+| LLM 路由 | 在DSH中配置任一可用 provider + model |
+| PowerShell | Windows 自带的 Windows PowerShell 5.1 |
 
 
 ## 安装
@@ -30,8 +30,6 @@ https://github.com/user-attachments/assets/96d12668-1e1d-4a42-9b76-5ee46a7c85a3
 ### 准备工作
 
 ### 方式一：命令行安装（dsh web）
-
-需要 `dsh` 与 `pnpm` 在 PATH 中。包已发布到 npm，一条命令即可安装：
 
 ```powershell
 dsh plugin --profile web add dsh-rt-translation
@@ -41,13 +39,13 @@ dsh plugin --profile web add dsh-rt-translation
 
 ### 方式二：在 DeepSeek Harness Desktop 中安装（推荐桌面用户）
 
-3. 打开 DeepSeek Harness Desktop 并进入工作区，在左侧边栏选择「插件」。
+1. 打开 DeepSeek Harness Desktop 并进入工作区，在左侧边栏选择「插件」。
 
-4. 点击「添加插件」。在「包名或地址」中输入`dsh-rt-translation`，然后点击「安装」。
+2. 点击「添加插件」。在「包名或地址」中输入`dsh-rt-translation`，然后点击「安装」。
 
 安装完成后点击「立即启用」。如果页面提示需要重启，请完全退出 DeepSeek Harness后再重新打开。
 
-4. 回到「插件」页确认已出现「实时翻译 (dsh-rt-translation)」。
+3. 回到「插件」页确认已出现「实时翻译 (dsh-rt-translation)」。
 
 插件安装会沿用当前 DSH Desktop profile 已配置的 LLM。若翻译路由仍未准备好，请先在 DSH Desktop 的模型设置中配置一个可用模型。
 
