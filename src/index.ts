@@ -33,6 +33,10 @@ export const inject = ['speechToText', 'llm', 'commands', 'tools', 'subprocess']
 interface SettingsService { update(namespace: string, patch: object): Promise<void> }
 interface AgentDefaultModel { currentSelection(): { provider: string; model: string } }
 interface ProfileContextService { dir?: string }
+interface PanelConnectionScope {
+  get(name: string): unknown
+  effect(callback: () => () => void): unknown
+}
 
 /** Temporary bridge diagnostics: the Desktop Host does not expose ctx.logger output. */
 function debugBridge(message: string): void {
@@ -176,14 +180,31 @@ export function apply(ctx: Context, config: Volatile<RtConfig>): void {
     get(name: string): unknown
     effect(callback: () => () => void, label?: string): unknown
     on(event: string, listener: (name: string) => void): unknown
+    inject(deps: string[], callback: (scope: PanelConnectionScope) => void): unknown
+  }
+  // DSH 0.3.x: Connection.admit() reads the associated service
+  // connection.authentication, and cordis only lets a fiber read an
+  // associated service its own inject declares. Ask for both through a nested
+  // injection so admission runs with a scope that declares them; on
+  // 0.2.2-rc.5 (which has no connection.authentication) the injection never
+  // fires and the direct lookup below still serves the panel.
+  let connectionScope: PanelConnectionScope | undefined
+  try {
+    services.inject(['connection', 'connection.authentication'], (scope) => {
+      connectionScope = scope
+      scope.effect(() => () => { if (connectionScope === scope) connectionScope = undefined })
+      debugBridge('connection scope injected')
+    })
+  } catch (error) {
+    debugBridge(`connection inject failed: ${String(error)}`)
   }
   const panelDeps = {
     controller,
     settings: () => settings,
     sttStatus: () => stt.status(),
-    // Resolve per request: Connection may bind after this plugin, and route
-    // admission on DSH 0.2.2-rc.5 depends on this explicit check.
-    connection: () => services.get('connection') as PanelConnection | undefined,
+    // Resolve per request: Connection may bind after this plugin.
+    connection: (): PanelConnection | undefined =>
+      (connectionScope?.get('connection') ?? services.get('connection')) as PanelConnection | undefined,
     log,
   }
   debugBridge(`apply pid=${process.pid}`)

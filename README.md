@@ -65,6 +65,10 @@ npm install
 dsh web --patch .\cordis.patch.yml
 ```
 
+这种方式直接加载 `./src/index.ts`，改完源码重启即可，不需要构建。
+
+> 如果你是把本仓库以 `link:` 方式挂进 DeepSeek Harness Desktop 的 profile（等价于 `dsh plugin --profile desktop add link:<仓库路径>`），DSH 0.3.x 会按包入口加载 `lib/index.js`。`npm install` 会通过 `prepare` 自动执行 `npm run build` 生成 `lib/`；之后改了 `src/` 需要重新 `npm run build`，再完全退出并重开 DeepSeek Harness。
+
 ### 启动并预下载语音识别模型
 
 安装完成后先启动一次 DSH：

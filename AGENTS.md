@@ -15,7 +15,7 @@
 硬约束：
 
 - 仅 Windows（`src/index.ts` 在非 Windows 直接抛错）。
-- 开发/运行时不构建：Host 直接跑 `src/*.ts`（Node 类型擦除，`>=20.19`），浏览器半是手写的 `client.js` 纯 JS bundle。**发布包**由 `npm run build`（`tsconfig.build.json`，tsc）生成 `lib/`，`prepack` 自动执行；`main` / `exports['.']` 指向 `lib/index.js`。Node 拒绝执行 `node_modules` 下的 TypeScript，所以发布入口不能是 `.ts`。
+- 开发时 `dsh web --patch .\cordis.patch.yml` 直接跑 `./src/index.ts`（Node 类型擦除，`>=20.19`），不需要构建；但 **DSH 0.3.x Desktop 的 `link:` 安装按包入口加载**（`main` / `exports['.']` → `lib/index.js`），所以链接进 desktop profile 的检出必须有构建产物：`npm install` 会通过 `prepare` 自动 `npm run build`，改完 `src/` 要重新 build。浏览器半是手写的 `client.js` 纯 JS bundle。**发布包**由 `npm run build`（`tsconfig.build.json`，tsc）生成 `lib/`，`prepare`/`prepack` 自动执行；`main` / `exports['.']` 指向 `lib/index.js`。Node 拒绝执行 `node_modules` 下的 TypeScript，所以发布入口不能是 `.ts`。
 - 叠加窗是 Windows PowerShell 5.1 + WPF；`assets/overlay/overlay.ps1` **必须是 UTF-8 BOM + CRLF**（见第 7 节）。
 - 不修改 DSH monorepo；插件以独立 bundle 安装：发布走 npm（`dsh plugin --profile web add dsh-rt-translation`），本机开发用 `link:D:/my_code/dsh-rt-translation`。
 
@@ -24,7 +24,7 @@
 | 命令 | 作用 | 备注 |
 | --- | --- | --- |
 | `npm install` | 安装插件自身依赖 | 链接安装不会自动装，缺了插件加载失败 |
-| `npm run build` | 生成发布用的 `lib/*.js` | `prepack` 会在 `npm publish` / `npm pack` 前自动跑；`lib/` 已 gitignore，不提交 |
+| `npm run build` | 生成 `lib/*.js`（发布入口，也是 DSH 0.3.x Desktop `link:` 安装的加载入口） | `prepare`（`npm install`）与 `prepack`（`npm publish` / `npm pack`）会自动跑；`lib/` 已 gitignore，不提交 |
 | `npm pack --dry-run` | 检查 npm 发布文件清单 | 应只含 `lib`、`client.js`、`assets/overlay/overlay.ps1`、`assets/icon.jpeg`、`locale`、`cordis.bundle.patch.yml`、README、LICENSE |
 | `dsh web --patch .\cordis.patch.yml` | 开发模式从本仓库加载 | 在 DSH 仓库用 `pnpm dsh ...`；必须用 `cordis.patch.yml`，不能传 bundle patch |
 | `npm test` | 单元/集成测试（`node --test`，132 个） | 提交前必须通过 |
@@ -136,6 +136,7 @@ client.js（侧边栏入口 sidebar.panellist + 主区页面 main[key]，同一�
   - 路由声明 `auth: 'required'`：DSH 0.2.3+ 的 `webserver/authorize` 瀑布（Connection 监听）会在进入 handler 前做 Host/Origin 栅栏 + 会话校验。
   - handler 内再调用 `ctx.get('connection').admit(req)`：DSH 0.2.2-rc.5（当前稳定版）的 `webServer.register` 只保存路由、**不读取 `auth`**，缺这一层时 `/plugins/...` 路由对任意本机请求开放。`admit` 返回 `{ peer }` 放行、`{ rejection: 401 | 403 }` 拒绝；Connection 未就绪时 handler 返回 503（fail closed）。
   - **不要用 `connection.requestRejection`**：0.3.0-rc.1 已删除；`admit` 是同时兼容 0.2.2-rc.5 与 0.3.x 的入口。
+  - **0.3.x 的 cordis 只允许 fiber 读取自己 `inject` 声明的关联服务**：`Connection.admit()` 内部读 `connection.authentication`，直接从插件 context 调 `ctx.get('connection').admit(req)` 会抛 `cannot get property "connection.authentication" without inject`（handler 捕获后变成 503）。所以 `src/index.ts` 用 `ctx.inject(['connection', 'connection.authentication'], scope => …)` 拿一个声明了这两个依赖的子 scope，`PanelDeps.connection` 优先走该 scope 的 `get('connection')`；0.2.2-rc.5 没有 `connection.authentication`，注入不会触发，退回 `services.get('connection')`。
 - 路由用 `webServer.register` 注册，并监听 `internal/service` 事件在 `webServer` 晚绑定时重试（只等 `webServer`，不必等 `connection`）。**不要改用 `ctx.connection.rpc.handle` 自定义通道**：在本机 Desktop 组合里该通道不会落到 HTTP 路由（曾导致 405）。
 
 新增一个面板动作的完整路径：
@@ -182,11 +183,11 @@ client.js（侧边栏入口 sidebar.panellist + 主区页面 main[key]，同一�
 
 ### 发布构建（lib/）
 
-- 开发模式（`dsh web --patch`、`link:` 安装）仍直接加载 `src/*.ts`；不要加 dev 构建、watch，也不要把 `client.js` 改成 TS。
-- `npm run build`（`tsc -p tsconfig.build.json`）只用于发布：`noCheck` 跳过类型检查（`tsconfig.json` 的 `paths` 仍指向不存在的 checkout），`rewriteRelativeImportExtensions` 把相对导入的 `.ts` 改成 `.js`，`verbatimModuleSyntax` 擦除 `import type`、保留运行时 import。
+- 开发模式 `dsh web --patch .\cordis.patch.yml` 直接加载 `src/*.ts`，不用构建；但 DSH 0.3.x Desktop 的 `link:` 安装（本机 desktop profile 用 `link:D:/my_code/dsh-rt-translation`）按包入口加载 `lib/index.js`，所以**链接进 profile 的检出必须构建**：`npm install` 的 `prepare` 会自动 `npm run build`，改 `src/` 后要重新 `npm run build` 并完全重启 DSH（Node 会缓存旧模块）。`dsh plugin add github:…` 同样依赖 `prepare` 构建。不要加 dev 构建、watch，也不要把 `client.js` 改成 TS。
+- `npm run build`（`tsc -p tsconfig.build.json`）产物同时供发布与 DSH 0.3.x `link:` 加载：`noCheck` 跳过类型检查（`tsconfig.json` 的 `paths` 仍指向不存在的 checkout），`rewriteRelativeImportExtensions` 把相对导入的 `.ts` 改成 `.js`，`verbatimModuleSyntax` 擦除 `import type`、保留运行时 import。
 - `files` 只发布 `lib/`、`client.js`、`assets/icon.jpeg`、`assets/overlay/overlay.ps1`、`locale/`、`cordis.bundle.patch.yml`、README；**不要**把整个 `assets` 打进去（仓库里还有演示 mp4），也不要发布 `src/` 当入口。
-- 发布前跑 `npm pack --dry-run` 看清单；`prepack` 会自动重新构建。`lib/` 在 `.gitignore` 里，不提交。
-- 兼容性：`engines.dsh` 写 `>=0.2.2-rc.5`（存在时 DSH 只按它校验，不再看 `@deepseek-ai/dsh-*` peer）。**不要提高到 `>=0.2.3`**：0.2.3 目前只有 alpha，提高会让当前稳定版用户无法安装；路由准入已用 `connection.admit` 显式兼容 0.2.2-rc.5，不依赖 0.2.3 的 `auth` 能力；`@deepseek-ai/schemastery` 是 peerDependency（profile 的 `autoInstallPeers: false`，运行时用 DSH 安装自带的实例），同时放 devDependencies 供 `dsh web --patch` 开发模式解析。`dsh.bundle.platforms: ['win32']` 让非 Windows 主机在激活前被拒绝。
+- 发布前跑 `npm pack --dry-run` 看清单；`prepare` / `prepack` 会自动重新构建。`lib/` 在 `.gitignore` 里，不提交。
+- 兼容性：`engines.dsh` 写 `>=0.2.2-rc.5`（存在时 DSH 只按它校验，不再看 `@deepseek-ai/dsh-*` peer）。不要提高下限（0.2.2-rc.5 仍在范围内，0.3.x 也满足）；路由准入已用 `connection.admit` 显式兼容 0.2.2-rc.5，不依赖 0.2.3+ 的 `auth` 能力；`@deepseek-ai/schemastery` 是 peerDependency（profile 的 `autoInstallPeers: false`，运行时用 DSH 安装自带的实例），同时放 devDependencies 供 `dsh web --patch` 开发模式解析。`dsh.bundle.platforms: ['win32']` 让非 Windows 主机在激活前被拒绝。
 
 ### 浏览器半（client.js）
 
